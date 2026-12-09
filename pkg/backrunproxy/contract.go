@@ -17,7 +17,8 @@ type SubmitRequest struct {
 	RequestID string              `json:"requestId"`
 	Caller    string              `json:"caller"`
 	Source    types.MempoolSource `json:"source"`
-	// VictimTxHashes lists every victim member hash in arrival order.
+	// VictimTxHashes lists every victim member hash in arrival order. Every member of a
+	// Nova bundle carries the same generated bundle hash, so repeats are valid.
 	VictimTxHashes []string `json:"victimTxHashes"`
 	RawTxs         []string `json:"rawTxs"`
 	TargetBlock    uint64   `json:"targetBlock"`
@@ -43,11 +44,11 @@ const (
 )
 
 // ErrorResponse is the body of every non-200 reply. Sent reports whether anything
-// left the proxy towards the upstream.
+// left the proxy towards the upstream; nil means the proxy did not say.
 type ErrorResponse struct {
 	Code    ErrorCode `json:"code"`
 	Message string    `json:"message"`
-	Sent    bool      `json:"sent"`
+	Sent    *bool     `json:"sent"`
 }
 
 // HTTPStatus returns the status the proxy replies with for c; unknown codes map to 500.

@@ -41,7 +41,8 @@ func TestSubmitResponseJSONRoundTrip(t *testing.T) {
 }
 
 func TestErrorResponseJSONRoundTrip(t *testing.T) {
-	resp := backrunproxy.ErrorResponse{Code: backrunproxy.CodeUpstreamTimeout, Message: "slow", Sent: true}
+	sent := true
+	resp := backrunproxy.ErrorResponse{Code: backrunproxy.CodeUpstreamTimeout, Message: "slow", Sent: &sent}
 	data, err := json.Marshal(resp)
 	require.NoError(t, err)
 	require.JSONEq(t, `{"code":"upstream_timeout","message":"slow","sent":true}`, string(data))
@@ -49,6 +50,12 @@ func TestErrorResponseJSONRoundTrip(t *testing.T) {
 	var got backrunproxy.ErrorResponse
 	require.NoError(t, json.Unmarshal(data, &got))
 	require.Equal(t, resp, got)
+
+	for _, body := range []string{`{"code":"upstream_timeout"}`, `{"code":"upstream_timeout","sent":null}`} {
+		var missing backrunproxy.ErrorResponse
+		require.NoError(t, json.Unmarshal([]byte(body), &missing))
+		require.Nil(t, missing.Sent, body)
+	}
 }
 
 func TestErrorCodeHTTPStatus(t *testing.T) {

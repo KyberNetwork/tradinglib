@@ -11,6 +11,7 @@ import (
 	"io"
 	"math/big"
 	"net/http"
+	"strconv"
 	"strings"
 
 	"github.com/KyberNetwork/tradinglib/pkg/backrunproxy"
@@ -34,21 +35,28 @@ var (
 	ErrMissingCaller           = fmt.Errorf("missing caller")
 )
 
-// NovaProxyError is a structured error reply of the backrun proxy. It unwraps to one of
-// ErrNovaProxyNotSent, ErrNovaProxyRejected or ErrNovaProxyOutcomeUnknown.
+// NovaProxyError is a structured error reply of the backrun proxy. It unwraps to
+// ErrNovaProxyNotSent only for an explicit "sent": false; duplicate_bid is never NotSent
+// because the earlier bid with that RequestID may have reached Nova.
 type NovaProxyError struct {
 	StatusCode int
 	Response   backrunproxy.ErrorResponse
 }
 
 func (e *NovaProxyError) Error() string {
-	return fmt.Sprintf("nova proxy error, status: [%d], code: [%s], sent: [%t], message: [%s]",
-		e.StatusCode, e.Response.Code, e.Response.Sent, e.Response.Message)
+	sent := "unknown"
+	if e.Response.Sent != nil {
+		sent = strconv.FormatBool(*e.Response.Sent)
+	}
+	return fmt.Sprintf("nova proxy error, status: [%d], code: [%s], sent: [%s], message: [%s]",
+		e.StatusCode, e.Response.Code, sent, e.Response.Message)
 }
 
 func (e *NovaProxyError) Unwrap() error {
 	switch {
-	case !e.Response.Sent:
+	case e.Response.Code == backrunproxy.CodeDuplicateBid, e.Response.Sent == nil:
+		return ErrNovaProxyOutcomeUnknown
+	case !*e.Response.Sent:
 		return ErrNovaProxyNotSent
 	case e.Response.Code == backrunproxy.CodeUpstreamRejected:
 		return ErrNovaProxyRejected
@@ -134,13 +142,14 @@ func (s *NovaProxySender) buildSubmitRequest(
 		return nil, ErrMissingBlockNumber
 	}
 
-	victims := make([]string, 0, len(pendingTxHashes))
-	for _, h := range pendingTxHashes {
-		victims = append(victims, h.Hex())
-	}
-
 	idHash := sha256.New()
 	_ = binary.Write(idHash, binary.BigEndian, blockNumber)
+	_ = binary.Write(idHash, binary.BigEndian, uint64(len(pendingTxHashes)))
+	victims := make([]string, 0, len(pendingTxHashes))
+	for _, h := range pendingTxHashes {
+		idHash.Write(h.Bytes())
+		victims = append(victims, h.Hex())
+	}
 	rawTxs := make([]string, 0, len(txs))
 	for _, tx := range txs {
 		raw, err := tx.MarshalBinary()

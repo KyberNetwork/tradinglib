@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -74,19 +75,22 @@ func TestNovaProxySenderErrorCodes(t *testing.T) {
 		{backrunproxy.CodeInvalidRequest, false, mev.ErrNovaProxyNotSent},
 		{backrunproxy.CodeVictimUnknown, false, mev.ErrNovaProxyNotSent},
 		{backrunproxy.CodeSessionRotated, false, mev.ErrNovaProxyNotSent},
-		{backrunproxy.CodeDuplicateBid, false, mev.ErrNovaProxyNotSent},
+		{backrunproxy.CodeDuplicateBid, false, mev.ErrNovaProxyOutcomeUnknown},
+		{backrunproxy.CodeDuplicateBid, true, mev.ErrNovaProxyOutcomeUnknown},
 		{backrunproxy.CodeSourceUnsupported, false, mev.ErrNovaProxyNotSent},
 		{backrunproxy.CodeSourceUnavailable, false, mev.ErrNovaProxyNotSent},
 		{backrunproxy.CodeUpstreamRejected, true, mev.ErrNovaProxyRejected},
 		{backrunproxy.CodeUpstreamTimeout, true, mev.ErrNovaProxyOutcomeUnknown},
 	}
 	for _, tc := range cases {
-		t.Run(string(tc.code), func(t *testing.T) {
+		t.Run(fmt.Sprintf("%s/sent=%t", tc.code, tc.sent), func(t *testing.T) {
+			body, err := json.Marshal(backrunproxy.ErrorResponse{Code: tc.code, Message: "m", Sent: &tc.sent})
+			require.NoError(t, err)
 			s := newNovaTestSender(t, func(w http.ResponseWriter, _ *http.Request) {
 				w.WriteHeader(tc.code.HTTPStatus())
-				_ = json.NewEncoder(w).Encode(backrunproxy.ErrorResponse{Code: tc.code, Message: "m", Sent: tc.sent})
+				_, _ = w.Write(body)
 			})
-			_, err := s.SendBackrunBundle(context.Background(), nil, 100, 0,
+			_, err = s.SendBackrunBundle(context.Background(), nil, 100, 0,
 				[]common.Hash{common.HexToHash("0x01")}, nil, nil, servoTestTx(t))
 			require.ErrorIs(t, err, tc.want)
 
@@ -96,6 +100,47 @@ func TestNovaProxySenderErrorCodes(t *testing.T) {
 			require.Equal(t, tc.code.HTTPStatus(), proxyErr.StatusCode)
 		})
 	}
+}
+
+func TestNovaProxySenderMissingSentIsOutcomeUnknown(t *testing.T) {
+	for _, body := range []string{
+		`{"code":"victim_unknown","message":"m"}`,
+		`{"code":"victim_unknown","message":"m","sent":null}`,
+	} {
+		s := newNovaTestSender(t, func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(body))
+		})
+		_, err := s.SendBackrunBundle(context.Background(), nil, 100, 0,
+			[]common.Hash{common.HexToHash("0x01")}, nil, nil, servoTestTx(t))
+		require.ErrorIs(t, err, mev.ErrNovaProxyOutcomeUnknown, body)
+		require.NotErrorIs(t, err, mev.ErrNovaProxyNotSent, body)
+	}
+}
+
+func TestNovaProxySenderRequestIDCoversVictims(t *testing.T) {
+	var got []backrunproxy.SubmitRequest
+	s := newNovaTestSender(t, func(w http.ResponseWriter, r *http.Request) {
+		var req backrunproxy.SubmitRequest
+		require.NoError(t, json.NewDecoder(r.Body).Decode(&req))
+		got = append(got, req)
+		_, _ = w.Write([]byte(`{"status":"accepted","bundleHash":"0xbeef"}`))
+	})
+
+	tx := servoTestTx(t)
+	h1, h2 := common.HexToHash("0x01"), common.HexToHash("0x02")
+	for _, victims := range [][]common.Hash{{h1}, {h2}, {h1, h2}, {h2, h1}, {h1, h1, h1}} {
+		_, err := s.SendBackrunBundle(context.Background(), nil, 100, 0, victims, nil, nil, tx)
+		require.NoError(t, err)
+	}
+
+	require.Len(t, got, 5)
+	ids := make(map[string]struct{}, len(got))
+	for _, req := range got {
+		ids[req.RequestID] = struct{}{}
+	}
+	require.Len(t, ids, len(got))
+	require.Equal(t, []string{h1.Hex(), h1.Hex(), h1.Hex()}, got[4].VictimTxHashes)
 }
 
 func TestNovaProxySenderUnstructuredErrorIsOutcomeUnknown(t *testing.T) {
