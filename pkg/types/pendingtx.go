@@ -22,6 +22,7 @@ const (
 	InternalSolver
 	ReserveTaker
 	Servo
+	Nova
 )
 
 type Message struct {
@@ -156,7 +157,7 @@ func (m Message) GetAllLogs() []*types.Log {
 			return results
 		}
 	case MevBlockerMempool, PublicMempool, BlinkMempool, MerkleMempool, BlinkV3Mempool, BloxRoute,
-		InternalSolver, ReserveTaker, Servo:
+		InternalSolver, ReserveTaker, Servo, Nova:
 		logs := m.GetLogsFromSimulatedLog()
 		if m.InternalTx != nil {
 			return append(logs, m.InternalTx.getLogs()...)
