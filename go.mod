@@ -70,7 +70,7 @@ require (
 	github.com/daoleno/uniswapv3-sdk v0.4.0 // indirect
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/dchest/siphash v1.2.3 // indirect
-	github.com/deckarep/golang-set/v2 v2.9.0 // indirect
+	github.com/deckarep/golang-set/v2 v2.8.0 // indirect; pinned: v2.9.0 imports go.mongodb.org/mongo-driver
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.1 // indirect
 	github.com/dunglas/httpsfv v1.1.2 // indirect
 	github.com/emicklei/dot v1.11.0 // indirect
@@ -149,7 +149,6 @@ require (
 	github.com/ybbus/jsonrpc/v3 v3.1.9 // indirect
 	github.com/zeebo/blake3 v0.3.0 // indirect
 	github.com/zeebo/xxh3 v1.2.0 // indirect
-	go.mongodb.org/mongo-driver v1.17.10 // indirect
 	go.opentelemetry.io/auto/sdk v1.2.2 // indirect
 	go.opentelemetry.io/contrib/instrumentation/runtime v0.73.0 // indirect
 	go.opentelemetry.io/otel v1.48.0 // indirect
