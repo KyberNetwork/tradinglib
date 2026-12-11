@@ -11,7 +11,7 @@ import (
 	_ "github.com/KyberNetwork/kyberswap-dex-lib/pkg/msgpack" // make sure that every init registerFactory function is ran
 	"github.com/KyberNetwork/kyberswap-dex-lib/pkg/source/pool"
 	"github.com/KyberNetwork/kyberswap-dex-lib/pkg/valueobject"
-	"github.com/KyberNetwork/tradinglib/pkg/oneinch/encode"
+	"github.com/KyberNetwork/tradinglib/oneinch/pkg/encode"
 	"github.com/KyberNetwork/tradinglib/pkg/testutil"
 	"github.com/ethereum/go-ethereum/common/hexutil"
 	"github.com/stretchr/testify/require"
@@ -116,8 +116,7 @@ func TestEncodeReserveFundCallback(t *testing.T) {
 		{
 			name:            "negative amount",
 			minMakingAmount: big.NewInt(-1000),
-			expectedError:   false, // ABI encoding allows negative numbers
-			expectedDataLen: 32,
+			expectedError:   true, // go-ethereum ABI rejects negative values for uint256
 		},
 		// {
 		// 	name:            "nil amount",

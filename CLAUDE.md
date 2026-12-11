@@ -14,10 +14,10 @@ The repository holds two separate Go modules.
 
 | Path | Module | Notes |
 | --- | --- | --- |
-| `.` | `github.com/KyberNetwork/tradinglib` | go-ethereum v1.16.9 |
-| `oneinch/` | `github.com/KyberNetwork/tradinglib/oneinch` | go-ethereum v1.16.2, `replace` directives for the Uniswap SDKs |
+| `.` | `github.com/KyberNetwork/tradinglib` | go-ethereum v1.17.11 |
+| `oneinch/` | `github.com/KyberNetwork/tradinglib/oneinch` | go-ethereum v1.17.11, `replace` directives for the Uniswap SDKs |
 
-`oneinch/go.mod` requires `github.com/KyberNetwork/tradinglib v0.9.39`, a published tag.
+`oneinch/go.mod` requires `github.com/KyberNetwork/tradinglib v0.11.40`, a published tag.
 It does not use a `replace` to the parent directory.
 Two consequences matter for every change:
 
@@ -116,7 +116,7 @@ They use mixed value and pointer receivers with `// nolint: recvcheck`.
 - Infrastructure helpers: `pkg/logging` (zap plus cclog plus Sentry), `pkg/metrics` (OpenTelemetry), `pkg/dbutil` (sqlx plus golang-migrate), `pkg/httpclient`, `pkg/httpsign`, `pkg/rate`, `pkg/bsync` (background local-state sync worker).
 - Generic containers: `pkg/ds` (list, queue, stack), `pkg/hashset`, `x/syncmap`.
 - `pkg/testutil` exports test helpers mainly for downstream services.
-  Inside this repository only `oneinch/pkg/encode/lo1inch_test.go` imports it, for `NewBig10`, and it resolves that import from tradinglib v0.9.39 instead of the local source.
+  Inside this repository only `oneinch/pkg/encode/lo1inch_test.go` imports it, for `NewBig10`, and it resolves that import from tradinglib v0.11.40 instead of the local source.
   No test in either module calls `MustNewDevelopmentDB`, so the postgres service in `ci.yml` is unused today.
   Do not set up a local database to run the tests.
 
