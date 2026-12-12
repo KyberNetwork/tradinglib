@@ -57,6 +57,7 @@ const (
 	BundleSenderTypeUltrasound
 	BundleSenderTypeServo
 	BundleSenderTypeEthGas
+	BundleSenderTypeNova
 )
 
 const (
