@@ -93,6 +93,9 @@ func (s *Client) SendBundleV2(
 	if req.RevertingTxs != nil {
 		p.RevertingTxs = req.RevertingTxs
 	}
+	if req.DroppingTxs != nil {
+		p.DroppingTxHashes = req.DroppingTxs
+	}
 	if s.opts.builderNetRefundAddress != "" {
 		p = p.SetBuilderNetRefundAddress(s.opts.builderNetRefundAddress)
 	}

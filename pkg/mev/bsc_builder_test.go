@@ -157,3 +157,29 @@ func TestSendBundleV2_EthGasGetsBomboraFields(t *testing.T) {
 	require.InDelta(t, float64(seq), got.params["replacementSeqNumber"], 0)
 	require.InDelta(t, float64(refund), got.params["refundPercent"], 0)
 }
+
+func TestSendBundleV2_DroppingTxHashesAreCarriedForEverySenderType(t *testing.T) {
+	t.Parallel()
+	blockNumber := uint64(1)
+	dropping := []string{"0x01"}
+
+	senderTypes := []mev.BundleSenderType{
+		mev.BundleSenderTypeTitan,
+		mev.BundleSenderTypeBeaver,
+		mev.BundleSenderTypeFlashbot,
+		mev.BundleSenderTypeBombora,
+	}
+	for _, senderType := range senderTypes {
+		t.Run(senderType.String(), func(t *testing.T) {
+			t.Parallel()
+			got := sendOne(t, senderType, mev.SendBundleV2Request{
+				BlockNumber: &blockNumber,
+				DroppingTxs: &dropping,
+			})
+			require.Equal(t, []any{"0x01"}, got.params["droppingTxHashes"])
+
+			got = sendOne(t, senderType, mev.SendBundleV2Request{BlockNumber: &blockNumber})
+			require.NotContains(t, got.params, "droppingTxHashes")
+		})
+	}
+}
