@@ -579,6 +579,8 @@ func (p *SendBundleParams) setSenderSpecificFields(
 		return p.SetStateBlockNumber("latest")
 	case BundleSenderType48Club:
 		return p.Set48ClubFields(req)
+	case BundleSenderTypeTitan, BundleSenderTypeBeaver:
+		return p.SetDroppingTxHashes(req)
 	default:
 		return p
 	}
@@ -669,6 +671,14 @@ func (p *SendBundleParams) SetUUID(uuid string, senderType BundleSenderType) *Se
 func (p *SendBundleParams) SetBuilderNetRefundAddress(addr string) *SendBundleParams {
 	p.AllowBuilderNetRefunds = true
 	p.BuilderNetRefundAddress = addr
+
+	return p
+}
+
+func (p *SendBundleParams) SetDroppingTxHashes(req SendBundleV2Request) *SendBundleParams {
+	if req.DroppingTxs != nil {
+		p.DroppingTxHashes = req.DroppingTxs
+	}
 
 	return p
 }
