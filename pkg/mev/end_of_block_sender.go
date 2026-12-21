@@ -18,6 +18,9 @@ import (
 //
 // https://docs.titanbuilder.xyz/api/eth_sendendofblockbundle
 // https://docs.quasar.win/api/eth_sendendofblockbundle
+//
+// A Client of BundleSenderTypeBuilderNet sends it as eth_sendBundle v2 with
+// desiredState AnyPosition instead (see sendBuilderNetTargeted).
 type IEndOfBlockBundleSender interface {
 	SendEndOfBlockBundle(
 		ctx context.Context,
@@ -82,6 +85,10 @@ func (s *Client) SendEndOfBlockBundle(
 		return SendBundleResponse{}, err
 	}
 
+	if s.senderType == BundleSenderTypeBuilderNet {
+		return s.sendBuilderNetTargeted(ctx, req, rawTxs)
+	}
+
 	p := endOfBlockBundleParams{
 		Txs:                  rawTxs,
 		TargetPools:          hexAddresses(req.TargetPools),
@@ -94,6 +101,41 @@ func (s *Client) SendEndOfBlockBundle(
 	}
 
 	return s.postBundle(ctx, ETHSendEndOfBlockBundleMethod, p)
+}
+
+// builderNetTargetedParams emits txs even when empty: an empty list with the
+// replacementUuid is how BuilderNet cancels, and SendBundleParams.Txs omits it. The
+// outer Txs is shallower, so encoding/json uses it over the embedded one.
+type builderNetTargetedParams struct {
+	SendBundleParams
+	Txs []string `json:"txs"`
+}
+
+// sendBuilderNetTargeted is BuilderNet's end-of-block bundle: eth_sendBundle v2 with
+// the pools as targetAddresses and desiredState AnyPosition, so the bundle is tried as
+// soon as a transaction in the block changes one of them, intrablock or at the bottom.
+// This is what BuilderNet's own eth_sendEndOfBlockBundle alias does with targetPools,
+// sent on the method its docs recommend. Unlike Titan, it is not simulated on the
+// final block state. AnyPosition needs a target, which TargetPools always gives.
+// https://buildernet.org/docs/api
+func (s *Client) sendBuilderNetTargeted(
+	ctx context.Context, req SendEndOfBlockBundleRequest, rawTxs []string,
+) (SendBundleResponse, error) {
+	p := builderNetTargetedParams{Txs: rawTxs}
+	p.SetBlockNumber(req.BlockNumber).
+		SetBuilderNetTargets(BuilderNetDesiredStateAnyPosition, req.TargetPools, nil, nil)
+	if hashes := hexHashes(req.RevertingTxHashes); len(hashes) != 0 {
+		p.RevertingTxs = &hashes
+	}
+	if req.ReplacementUUID != nil {
+		p.ReplacementUUID = *req.ReplacementUUID
+	}
+	p.ReplacementNonce = req.ReplacementSeqNumber
+	if s.opts.builderNetRefundAddress != "" {
+		p.SetBuilderNetRefundAddress(s.opts.builderNetRefundAddress)
+	}
+
+	return s.postBundle(ctx, ETHSendBundleMethod, p)
 }
 
 // SendEndOfBlockBundle sends the bundle through bloXroute.

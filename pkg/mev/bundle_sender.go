@@ -552,6 +552,41 @@ type SendBundleParams struct {
 	// treats the key's presence as the opt-in, so they stay nil unless the caller asked for one.
 	NoMerge       *bool `json:"noMerge,omitempty"`
 	PositionFirst *bool `json:"positionFirst,omitempty"`
+
+	// BuilderNet v2 fields: Version must be BuilderNetBundleVersionV2 for the target fields.
+	// https://buildernet.org/docs/api
+	Version      string `json:"version,omitempty"`
+	DesiredState string `json:"desiredState,omitempty"`
+	// TargetAddresses are the contracts (e.g. AMM pools) whose state this bundle targets.
+	TargetAddresses []string `json:"targetAddresses,omitempty"`
+	// TargetSlots is index-aligned with TargetAddresses, at most 2 slots per entry; an empty
+	// entry targets every slot of that address.
+	TargetSlots [][]string            `json:"targetSlots,omitempty"`
+	TargetLogs  []BuilderNetTargetLog `json:"targetLogs,omitempty"`
+	// ReplacementNonce orders bundles sharing a replacementUuid on BuilderNet: one not higher
+	// than the latest accepted is ignored. BuilderNet's name for replacementSeqNumber.
+	ReplacementNonce *uint64 `json:"replacementNonce,omitempty"`
+}
+
+// BuilderNetTargetLog is fulfilled when a successful transaction earlier in the block makes
+// Address emit a log matching Topics, compared by position (up to 4); a nil topic matches any value.
+type BuilderNetTargetLog struct {
+	Address string    `json:"address"`
+	Topics  []*string `json:"topics,omitempty"`
+}
+
+// SetBuilderNetTargets sets BuilderNet's v2 placement fields. AnyPosition needs at least one
+// target address or log; BottomOfBlock with targets is tried only after a block changes one.
+func (p *SendBundleParams) SetBuilderNetTargets(
+	desiredState string, addresses []common.Address, slots [][]string, logs []BuilderNetTargetLog,
+) *SendBundleParams {
+	p.Version = BuilderNetBundleVersionV2
+	p.DesiredState = desiredState
+	p.TargetAddresses = hexAddresses(addresses)
+	p.TargetSlots = slots
+	p.TargetLogs = logs
+
+	return p
 }
 
 // Set48ClubFields carries the scheduling fields 48Club's eth_sendBundle documents.

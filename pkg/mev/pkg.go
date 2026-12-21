@@ -84,6 +84,13 @@ const (
 	MaxBlockFromTarget            = 3
 )
 
+// BuilderNet eth_sendBundle v2 placement. https://buildernet.org/docs/api
+const (
+	BuilderNetBundleVersionV2           = "v2"
+	BuilderNetDesiredStateBottomOfBlock = "BottomOfBlock"
+	BuilderNetDesiredStateAnyPosition   = "AnyPosition"
+)
+
 type ISendRawTransaction interface {
 	SendRawTransaction(
 		ctx context.Context,
