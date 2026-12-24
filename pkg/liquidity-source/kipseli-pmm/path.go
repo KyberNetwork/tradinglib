@@ -20,6 +20,7 @@ type Path struct {
 	pairs               []Pair
 	pairStates          []PairState
 	minTradeBaseAmounts []float64
+	skipMinTrade        bool // no min trade base amount for the pairs added next
 }
 
 func (p Path) AddPair(isSell bool, pair Pair, state PairState, minTradeBaseAmount float64) Path {
@@ -29,7 +30,9 @@ func (p Path) AddPair(isSell bool, pair Pair, state PairState, minTradeBaseAmoun
 	p.pairStates = append(p.pairStates, state)
 	// if there is no min trade base amount specified, use 1% of first level quantity
 	// nolint: nestif
-	if minTradeBaseAmount <= 0 {
+	if p.skipMinTrade {
+		minTradeBaseAmount = 0
+	} else if minTradeBaseAmount <= 0 {
 		if isSell {
 			if len(pair.Sell) > 0 {
 				minTradeBaseAmount = pair.Sell[0].Quantity * 0.01

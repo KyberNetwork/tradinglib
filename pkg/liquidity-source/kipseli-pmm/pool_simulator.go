@@ -19,6 +19,9 @@ type PoolSimulator struct {
 
 	// key: base, this will use to keep track of sold/bought base amounts to avoid mega dumping.
 	pairStates map[string]PairState
+
+	// skipMinTrade is set by WithSkipMinTrade.
+	skipMinTrade bool
 }
 
 func NewPoolSimulator(pricingData PricingData, priorityQuotes []string) (*PoolSimulator, error) {
@@ -47,6 +50,16 @@ func NewPoolSimulator(pricingData PricingData, priorityQuotes []string) (*PoolSi
 		priorityQuotes:               priorityQuotes,
 		pairStates:                   make(map[string]PairState),
 	}, nil
+}
+
+// WithSkipMinTrade returns a copy of the simulator that, if skip is true, prices amounts below the
+// min trade amount instead of rejecting them, e.g. to re-price a quote that is already signed.
+// The simulator itself is not changed.
+func (p *PoolSimulator) WithSkipMinTrade(skip bool) *PoolSimulator {
+	cp := *p
+	cp.pairStates = maps.Clone(p.pairStates)
+	cp.skipMinTrade = skip
+	return &cp
 }
 
 func (p *PoolSimulator) CalcAmountOut(params pool.CalcAmountOutParams) (*pool.CalcAmountOutResult, error) {
@@ -152,8 +165,9 @@ func (p *PoolSimulator) findPath(tokenInAddr, tokenOutAddr string) (Path, error)
 	outToken := p.tokens[symbolOut]
 
 	path := Path{
-		TokenIn:  inToken,
-		TokenOut: outToken,
+		TokenIn:      inToken,
+		TokenOut:     outToken,
+		skipMinTrade: p.skipMinTrade,
 	}
 
 	// direct pair
@@ -205,7 +219,8 @@ func (p *PoolSimulator) CloneState() pool.IPoolSimulator {
 		pairs:                        p.pairs,
 		priorityQuotes:               p.priorityQuotes,
 		// need to deep copy pairStates, because it will be modified
-		pairStates: maps.Clone(p.pairStates),
+		pairStates:   maps.Clone(p.pairStates),
+		skipMinTrade: p.skipMinTrade,
 	}
 }
 
