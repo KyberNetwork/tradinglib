@@ -328,3 +328,108 @@ func mustBigIntFromString(t *testing.T, s string) *big.Int {
 
 	return v
 }
+
+func TestPoolSimulator_WithSkipMinTrade(t *testing.T) {
+	const (
+		cyber = "0xcyber"
+		weth  = "0xweth"
+		usdt  = "0xusdt"
+	)
+	newSimulator := func(t *testing.T, minCyber, minWETH float64) *PoolSimulator {
+		t.Helper()
+		sim, err := NewPoolSimulator(PricingData{
+			Tokens: map[string]Token{
+				"CYBER":   {Symbol: "CYBER", Address: cyber, Decimals: 18, MinTradeAmount: minCyber},
+				"WETH":    {Symbol: "WETH", Address: weth, Decimals: 18, MinTradeAmount: minWETH},
+				tokenUSDT: {Symbol: tokenUSDT, Address: usdt, Decimals: 6, MinTradeAmount: 11},
+			},
+			Pairs: []Pair{
+				{
+					Base: "CYBER", Quote: tokenUSDT,
+					Sell: []PriceLevel{{Rate: 0.16, Quantity: 10000}},
+					Buy:  []PriceLevel{{Rate: 0.15, Quantity: 10000}},
+				},
+				{
+					Base: "WETH", Quote: tokenUSDT,
+					Sell: []PriceLevel{{Rate: 1500, Quantity: 10}},
+					Buy:  []PriceLevel{{Rate: 1490, Quantity: 10}},
+				},
+			},
+		}, []string{tokenUSDT})
+		require.NoError(t, err)
+		return sim
+	}
+
+	for _, tc := range []struct {
+		name              string
+		minCyber, minWETH float64
+		tokenIn, tokenOut string
+		amountIn          float64
+		decimalsIn        int64
+		decimalsOut       int64
+		amountOut         float64
+		amountOutErr      error
+		amountInErr       error
+	}{
+		{
+			name: "amount in below the min", minCyber: 72.8, minWETH: 0.001,
+			tokenIn: cyber, tokenOut: usdt, amountIn: 24, decimalsIn: 18, decimalsOut: 6,
+			amountOut: 3.6, amountOutErr: ErrAmountInTooSmall, amountInErr: ErrAmountInTooSmall,
+		},
+		{
+			name: "amount out below the min", minCyber: 72.8, minWETH: 0.0073,
+			tokenIn: usdt, tokenOut: weth, amountIn: 3, decimalsIn: 6, decimalsOut: 18,
+			amountOut: 0.002, amountOutErr: ErrAmountOutTooSmall, amountInErr: ErrAmountOutTooSmall,
+		},
+		{
+			name:    "below the default min of 1% of the first level",
+			tokenIn: cyber, tokenOut: usdt, amountIn: 24, decimalsIn: 18, decimalsOut: 6,
+			amountOut: 3.6, amountOutErr: ErrAmountInTooSmall, amountInErr: ErrAmountInTooSmall,
+		},
+		{
+			name: "both legs of a bridged pair below the min", minCyber: 72.8, minWETH: 0.0073,
+			tokenIn: cyber, tokenOut: weth, amountIn: 24, decimalsIn: 18, decimalsOut: 18,
+			amountOut: 0.0024, amountOutErr: ErrAmountInTooSmall, amountInErr: ErrAmountOutTooSmall,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			outParams := pool.CalcAmountOutParams{
+				TokenAmountIn: pool.TokenAmount{Token: tc.tokenIn, Amount: convert.MustFloatToWei(tc.amountIn, tc.decimalsIn)},
+				TokenOut:      tc.tokenOut,
+			}
+			inParams := pool.CalcAmountInParams{
+				TokenAmountOut: pool.TokenAmount{Token: tc.tokenOut, Amount: convert.MustFloatToWei(tc.amountOut, tc.decimalsOut)},
+				TokenIn:        tc.tokenIn,
+			}
+
+			sim := newSimulator(t, tc.minCyber, tc.minWETH)
+			_, err := sim.CalcAmountOut(outParams)
+			require.ErrorIs(t, err, tc.amountOutErr, "rejected by default")
+			_, err = sim.CalcAmountIn(inParams)
+			require.ErrorIs(t, err, tc.amountInErr, "rejected by default")
+
+			skipped := sim.WithSkipMinTrade(true)
+			for _, s := range []pool.IPoolSimulator{skipped, skipped.CloneState()} {
+				out, err := s.CalcAmountOut(outParams)
+				require.NoError(t, err)
+				assert.InDelta(t, tc.amountOut, convert.WeiToFloat(out.TokenAmountOut.Amount, tc.decimalsOut), 2e-6)
+			}
+			in, err := skipped.CalcAmountIn(inParams)
+			require.NoError(t, err)
+			assert.InDelta(t, tc.amountIn, convert.WeiToFloat(in.TokenAmountIn.Amount, tc.decimalsIn), 1e-3)
+
+			// The original and a copy with skip off still reject.
+			for _, s := range []*PoolSimulator{sim, skipped.WithSkipMinTrade(false)} {
+				_, err = s.CalcAmountOut(outParams)
+				require.ErrorIs(t, err, tc.amountOutErr)
+			}
+
+			// A swap on the copy does not use up the original's liquidity.
+			out, err := skipped.CalcAmountOut(outParams)
+			require.NoError(t, err)
+			skipped.UpdateBalance(pool.UpdateBalanceParams{SwapInfo: out.SwapInfo})
+			assert.NotEmpty(t, skipped.pairStates)
+			assert.Empty(t, sim.pairStates)
+		})
+	}
+}
