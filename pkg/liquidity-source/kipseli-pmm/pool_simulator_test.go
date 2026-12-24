@@ -12,8 +12,10 @@ import (
 )
 
 const (
-	tokenUSDT = "USDT"
-	tokenENS  = "ENS"
+	tokenUSDT  = "USDT"
+	tokenENS   = "ENS"
+	tokenCYBER = "CYBER"
+	tokenWETH  = "WETH"
 )
 
 // nolint: funlen,maintidx
@@ -339,18 +341,18 @@ func TestPoolSimulator_WithSkipMinTrade(t *testing.T) {
 		t.Helper()
 		sim, err := NewPoolSimulator(PricingData{
 			Tokens: map[string]Token{
-				"CYBER":   {Symbol: "CYBER", Address: cyber, Decimals: 18, MinTradeAmount: minCyber},
-				"WETH":    {Symbol: "WETH", Address: weth, Decimals: 18, MinTradeAmount: minWETH},
-				tokenUSDT: {Symbol: tokenUSDT, Address: usdt, Decimals: 6, MinTradeAmount: 11},
+				tokenCYBER: {Symbol: tokenCYBER, Address: cyber, Decimals: 18, MinTradeAmount: minCyber},
+				tokenWETH:  {Symbol: tokenWETH, Address: weth, Decimals: 18, MinTradeAmount: minWETH},
+				tokenUSDT:  {Symbol: tokenUSDT, Address: usdt, Decimals: 6, MinTradeAmount: 11},
 			},
 			Pairs: []Pair{
 				{
-					Base: "CYBER", Quote: tokenUSDT,
+					Base: tokenCYBER, Quote: tokenUSDT,
 					Sell: []PriceLevel{{Rate: 0.16, Quantity: 10000}},
 					Buy:  []PriceLevel{{Rate: 0.15, Quantity: 10000}},
 				},
 				{
-					Base: "WETH", Quote: tokenUSDT,
+					Base: tokenWETH, Quote: tokenUSDT,
 					Sell: []PriceLevel{{Rate: 1500, Quantity: 10}},
 					Buy:  []PriceLevel{{Rate: 1490, Quantity: 10}},
 				},
