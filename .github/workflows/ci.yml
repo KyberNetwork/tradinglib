@@ -17,11 +17,17 @@ on:
 env:
   SERVICE: tradinglib
 
+permissions:
+  contents: read
+
 jobs:
   lint:
-    uses: KyberNetwork/service-framework/.github/workflows/lint-v2.yaml@main
+    uses: KyberNetwork/public-workflows/.github/workflows/lint.yaml@08eacd51b7793a91b8808f3ed1ece9780813ac21 # v1.0.0
+    permissions:
+      contents: read
+      pull-requests: read
     with:
-      runs-on: ubuntu-latest
       version: v2.14.0
       args: --config=.golangci.yml --timeout=10m
-    secrets: inherit
+    secrets:
+      go-private-token: ${{ secrets.GH_PAT }}
