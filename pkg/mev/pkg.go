@@ -58,6 +58,7 @@ const (
 	BundleSenderTypeServo
 	BundleSenderTypeEthGas
 	BundleSenderTypeNova
+	BundleSenderTypeZeus
 )
 
 const (

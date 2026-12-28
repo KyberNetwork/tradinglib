@@ -29,6 +29,7 @@ const (
 	EndpointEthGasEU                   = "https://eu.builder.ethgas.com"
 	EndpointEthGasAP                   = "https://ap.builder.ethgas.com"
 	EndpointEthGasAP2                  = "https://ap-2.builder.ethgas.com"
+	EndpointZeus                       = "https://rpc.zeusbuilder.xyz"
 )
 
 const (
@@ -53,4 +54,5 @@ const (
 	Builder48Club        string = "builder-48club"
 	BuilderBlockRazor    string = "builder-blockrazor"
 	BuilderEthGasID      string = "builder-ethgas"
+	BuilderZeusID        string = "builder-zeus"
 )
