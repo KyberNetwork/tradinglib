@@ -294,6 +294,8 @@ func (s *Client) sendBundle(
 }
 
 func (s *Client) sendRawBundle(ctx context.Context, method string, p *SendBundleParams) (SendBundleResponse, error) {
+	p.DisableCrossRegionSharing = s.opts.disableCrossRegionSharing
+
 	return s.postBundle(ctx, method, p)
 }
 
@@ -566,6 +568,8 @@ type SendBundleParams struct {
 	// ReplacementNonce orders bundles sharing a replacementUuid on BuilderNet: one not higher
 	// than the latest accepted is ignored. BuilderNet's name for replacementSeqNumber.
 	ReplacementNonce *uint64 `json:"replacementNonce,omitempty"`
+	// DisableCrossRegionSharing keeps the bundle in the BuilderNet region that receives it.
+	DisableCrossRegionSharing bool `json:"disableCrossRegionSharing,omitempty"`
 }
 
 // BuilderNetTargetLog is fulfilled when a successful transaction earlier in the block makes
