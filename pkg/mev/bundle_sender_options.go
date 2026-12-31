@@ -7,9 +7,10 @@ import (
 type NewBundleSendleClientOption func(newBundleSendleClientOptions) newBundleSendleClientOptions
 
 type newBundleSendleClientOptions struct {
-	enableSendPrivateRaw    bool
-	builderNetRefundAddress string
-	sendBundleLimiter       *rate.Limiter
+	enableSendPrivateRaw      bool
+	builderNetRefundAddress   string
+	disableCrossRegionSharing bool
+	sendBundleLimiter         *rate.Limiter
 }
 
 func WithSendPrivateRaw() NewBundleSendleClientOption {
@@ -23,6 +24,16 @@ func WithSendPrivateRaw() NewBundleSendleClientOption {
 func WithBuilderNetRefundAddress(addr string) NewBundleSendleClientOption {
 	return func(opt newBundleSendleClientOptions) newBundleSendleClientOptions {
 		opt.builderNetRefundAddress = addr
+		return opt
+	}
+}
+
+// WithDisableCrossRegionSharing keeps every bundle in the BuilderNet region that receives it.
+// Only BuilderNet documents the field.
+func WithDisableCrossRegionSharing() NewBundleSendleClientOption {
+	return func(opt newBundleSendleClientOptions) newBundleSendleClientOptions {
+		opt.disableCrossRegionSharing = true
+
 		return opt
 	}
 }

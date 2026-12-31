@@ -134,6 +134,7 @@ func (s *Client) sendBuilderNetTargeted(
 	if s.opts.builderNetRefundAddress != "" {
 		p.SetBuilderNetRefundAddress(s.opts.builderNetRefundAddress)
 	}
+	p.DisableCrossRegionSharing = s.opts.disableCrossRegionSharing
 
 	return s.postBundle(ctx, ETHSendBundleMethod, p)
 }
